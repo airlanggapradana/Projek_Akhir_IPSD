@@ -1,0 +1,25 @@
+flowchart LR
+    API["USGS Earthquake API<br/>FDSN event service"]
+    subgraph COLAB["Google Colab"]
+      direction TB
+      I["Ingestion<br/>chunk harian + offset + retry"] --> Q["PySpark<br/>schema + quality gate"]
+      Q --> E["Feature engineering"]
+      E --> L["Upsert + agregasi PySpark"]
+      SC[["Colab Secrets<br/>DATABASE_URL"]] -.-> L
+    end
+    subgraph NEON["Neon PostgreSQL"]
+      direction TB
+      F[("fact_earthquakes")]
+      R[("quarantine")]
+      S[("summary_*")]
+      A[("audit_pipeline_runs")]
+    end
+    subgraph CLOUD["Streamlit Community Cloud"]
+      D["app.py<br/>filter + Plotly, cache 300 s"]
+      SS[["Streamlit Secrets"]] -.-> D
+    end
+    GH["GitHub repository"] -->|deploy| D
+    API -->|HTTPS / REST, GeoJSON| I
+    L -->|"psycopg2 + TLS (direct)"| NEON
+    NEON -->|"psycopg2 + TLS (pooled)"| D
+    D -->|HTTPS| U(["Pengguna"])
